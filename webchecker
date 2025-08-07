@@ -1,0 +1,73 @@
+import flet as ft
+import requests
+from requests.exceptions import MissingSchema
+
+def validate_url(url_input: str) -> tuple[int, str]:
+    # Ensure URL has a proper scheme
+    if not url_input.startswith(("http://", "https://")):
+        url_input = f"https://{url_input}"
+    
+    status_code = 400
+    try:
+        # Use HEAD request to check site availability
+        response = requests.head(url_input, timeout=5)
+        status_code = response.status_code
+        return (
+            status_code,
+            f"Success: {url_input} is reachable" if status_code == 200
+            else f"Error: {url_input} returned status {status_code}"
+        )
+    except requests.ConnectionError:
+        return status_code, f"Connection failed to {url_input}"
+    except MissingSchema:
+        return status_code, f"Invalid URL format for {url_input}"
+
+def create_main_page(page: ft.Page):
+    page.title = "Website Status Checker"
+    page.window_width = 500
+    page.window_height = 600
+    
+    def handle_submit(_):
+        url_field.error_text = ""
+        if not url_field.value:
+            url_field.error_text = "Please provide a URL"
+            main_view.update()
+            return
+        
+        code, message = validate_url(url_field.value)
+        result_color = "green" if code == 200 else "pink600"
+        results_container.controls.append(
+            ft.Text(
+                value=message,
+                size=20,
+                italic=True,
+                color=result_color
+            )
+        )
+        main_view.update()
+
+    url_field = ft.TextField(
+        label="Enter website URL",
+        expand=True
+    )
+    results_container = ft.Column()
+    
+    main_view = ft.Column(
+        width=450,
+        controls=[
+            ft.Row(
+                controls=[
+                    url_field,
+                    ft.FloatingActionButton(
+                        icon=ft.icons.SEARCH,
+                        on_click=handle_submit
+                    )
+                ]
+            ),
+            results_container
+        ]
+    )
+    
+    page.add(main_view)
+
+ft.app(create_main_page)
